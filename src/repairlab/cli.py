@@ -28,6 +28,10 @@ def main():
     e=groups.add_parser('evaluate');e.add_argument('--checkpoint',required=True,help='checkpoint metadata.json');e.add_argument('--output',required=True);e.add_argument('--baseline');e.add_argument('--split',choices=['dev','test'],default='dev');e.add_argument('--k',type=int,choices=[1,5],default=1)
     x=groups.add_parser('export-swebench');x.add_argument('--trajectories',required=True);x.add_argument('--mapping',required=True);x.add_argument('--output',required=True);x.add_argument('--model-name',required=True)
     a=groups.add_parser('compare');a.add_argument('baseline');a.add_argument('current')
+    a=groups.add_parser('audit-data',help='Read-only task, teacher trajectory and SFT consistency report')
+    a.add_argument('--trajectories',action='append',default=[],help='Teacher run directory; repeat for multiple runs')
+    a.add_argument('--reviews',action='append',default=[],help='Action-review JSONL; repeat for multiple files')
+    a.add_argument('--sft-dir');a.add_argument('--output',help='Optional report JSON path')
     d=groups.add_parser('smoke');d.add_argument('--output',required=True);d.add_argument('--image',default='repairlab/tasks:py311')
     args=p.parse_args();cfg=load(args.config)
     if args.stage=='doctor':
@@ -76,6 +80,11 @@ def main():
     elif args.stage=='export-swebench':
         from .evaluation.export import export_predictions
         result=export_predictions(args.trajectories,args.mapping,args.output,args.model_name)
+    elif args.stage=='audit-data':
+        from .audit import audit_data
+        from .io import write
+        result=audit_data(cfg,args.trajectories,args.reviews,args.sft_dir)
+        if args.output:write(args.output,result)
     elif args.stage=='compare':
         from .evaluation.metrics import compare
         result=compare(read(args.baseline),read(args.current))
@@ -83,5 +92,6 @@ def main():
         from .demo import smoke
         result=smoke(cfg,args.output,args.image)
     print(json.dumps(result,ensure_ascii=False,indent=2))
+    if args.stage=='audit-data' and not result['ok']:raise SystemExit(2)
 
 if __name__=='__main__':main()

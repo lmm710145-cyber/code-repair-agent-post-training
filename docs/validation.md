@@ -1,5 +1,16 @@
 # Packaging validation
 
+## Dataset audit addition
+
+The audit addition was checked on macOS with Python 3.12 and CPU PyTorch:
+`PYTHONPATH=src python -m pytest -q` passed all 26 tests, including 7 new artifact
+audit tests. They cover overlapping scan roots, split leakage, duplicate samples,
+source/token mismatches, pending/rejected/stale reviews, shared SFT filtering,
+missing files and the CLI report/exit code. Undefined-name lint also passed.
+These checks did not run Docker, call a teacher API or execute GPU training.
+
+## Original package checks
+
 Validated for this source-package revision:
 
 - 19 automated tests passed, including strict Action parsing, bounded context handling, source/test patch separation, repo split isolation, outcome/behavior/termination scoring, repeated-action evidence, deterministic curriculum restoration, exact-context SFT export, reasoning-field exclusion, and clipped GRPO gradient direction.

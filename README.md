@@ -142,6 +142,11 @@ repairlab --config configs/pipeline.local.json grpo --run grpo-v1
 
 ## 默认资源与参数
 
+已有数据可用 `repairlab audit-data --trajectories PATH --reviews PATH --output audit.json`
+生成任务、教师轨迹与 SFT 样本的一致性报告。命令不调用模型或 Docker，检查划分重叠、
+来源哈希、动作审查、样本 token 与 manifest 数量；发现问题返回退出码 2。
+多次采集可重复传入 `--trajectories` / `--reviews`。详见 [数据审计](docs/data-contracts.md#数据审计)。
+
 - Qwen3.5-9B，BF16，LoRA `r=16, alpha=32`，仅语言模块；不默认量化。
 - 输入 7,168、输出 1,024、工具反馈 1,536 token；每条轨迹最多 40 轮、累计输出 16,384 token。
 - 训练 SFT 学习率 `1e-5`；GRPO 学习率 `1e-6`、warmup 5 步、clip 0.2、无 KL 项。

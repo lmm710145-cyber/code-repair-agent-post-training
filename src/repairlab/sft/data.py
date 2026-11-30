@@ -6,7 +6,7 @@ from ..config import workspace
 from ..tasks.schema import catalog
 from ..teacher.review import validate_reviews
 from ..agent.context import tokenizer,Context
-from ..grpo.reward import behavior
+from .eligibility import exclusion_reason
 
 
 def prepare(cfg,review_file):
@@ -17,10 +17,9 @@ def prepare(cfg,review_file):
         r=read(path);task=tasks[r['task_id']]
         if task['split']!='train' or r['phase']!='teacher':raise ValueError('SFT only accepts train teacher trajectories')
         if {x['turn'] for x in reviews}!=set(range(len(r['turns']))):raise ValueError('Every action must be reviewed')
-        if not r['resolved'] or behavior(r,cfg)['events']:
-            excluded.append({'path':path,'reason':'final_failure_or_behavior_events'});continue
-        if cfg['sft']['whole_trajectory_only'] and any(x['decision']!='keep' for x in reviews):
-            excluded.append({'path':path,'reason':'trajectory_has_rejected_actions'});continue
+        reason=exclusion_reason(r,reviews,cfg)
+        if reason:
+            excluded.append({'path':path,'reason':reason});continue
         for row in reviews:
             if row['decision']!='keep':continue
             t=r['turns'][row['turn']]

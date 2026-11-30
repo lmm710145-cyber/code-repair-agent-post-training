@@ -66,3 +66,27 @@ workspace/
 旧项目目录中的 catalog、轨迹及报告不能直接假定与本 schema 相同。需要按上述字段转换，并在新运行环境重新认证；现有代码不会自动复制任意历史报告或将旧的成功标签当成新环境下的验证结果。仓库没有捆绑历史的 300 题资产或宣称某个教师数据版本的固定样本数。
 
 具体数据量、覆盖和统计由 `tasks inspect` 与 `datasets/sft/manifest.json` 产生。模型和 LoRA checkpoint 通过路径配置提供，训练、推理需使用兼容的基座 revision、目标模块和 rank。
+
+## 数据审计
+
+```bash
+repairlab --config configs/pipeline.local.json audit-data \
+  --trajectories workspace/runs/teacher-v1 \
+  --reviews workspace/runs/teacher-v1/action-review.jsonl \
+  --sft-dir workspace/datasets/sft --output workspace/audit.json
+```
+
+命令读取配置中的 catalog；其余显式路径相对于当前工作目录，与原有审查接口一致。
+`--trajectories` 和 `--reviews` 可以重复，重叠的轨迹目录按文件真实路径去重。
+不同文件使用相同 trajectory ID 会报错，不会当作独立轨迹。默认检查 workspace 下已存在的
+`datasets/sft`；显式指定的缺失输入会报错。目录扫描只统计 phase=teacher 的 result.json。
+
+输出包含输入文件 SHA256、任务/仓库/划分/缺陷统计、教师成功与动作审查统计、SFT
+train/holdout 数量、来源核对数量和问题列表。来源核对要求 task、trajectory、turn、
+源文件哈希及 input/output token 一致，动作审查通过，并使用与 `sft prepare` 共享的轨迹筛选规则。
+pending/unreviewed 不等于验收通过；仅在已有 SFT 样本依赖它们时报告未批准样本。
+manifest 内的排除原因单独标为 recorded，不冒充当前重新计算的筛选结果。
+
+退出码 0 表示所选文件未发现这些一致性错误，2 表示报告中有问题。
+没有选择的轨迹不计入总量；本命令不加载 tokenizer、不重新执行隐藏测试、不做语义审查，
+因此不会把文件一致性通过表述为模型质量或补丁正确性通过。报告包含本机输入路径，发布前应检查脱敏。
