@@ -1,7 +1,7 @@
 import subprocess
 import sys
 from pathlib import Path
-from .io import read,write,freeze,lock,digest
+from .io import read,write,freeze,lock,digest,verify_run
 
 
 def worker(cfg,root,stage,arguments):
@@ -12,8 +12,11 @@ def worker(cfg,root,stage,arguments):
 
 
 def initialize(cfg,root,stage):
+    from .provenance import verify_checkpoint
+    record=verify_run(root,cfg)
     if not (root/'latest.json').exists():worker(cfg,root,stage,['--initialize'])
-    return read(root/'latest.json')
+    meta=read(root/'latest.json');verify_checkpoint(meta,record['provenance'])
+    return meta
 
 
 def baseline(cfg,root):

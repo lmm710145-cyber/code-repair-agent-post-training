@@ -64,7 +64,8 @@ def save(folder,model,tok,optimizer,metadata):
     if state.keys()!=stored.keys() or any(not torch.equal(v,stored[k]) for k,v in state.items()):raise ValueError('Adapter serialization mismatch')
     checkpoint=dict(adapter=state,optimizer=cpu(optimizer.state_dict()),cpu_rng=torch.get_rng_state(),cuda_rng=torch.cuda.get_rng_state(),metadata=metadata)
     temp=folder/'state.tmp';torch.save(checkpoint,temp);temp.replace(folder/'state.pt')
-    meta=dict(metadata,adapter=str((folder/'adapter').resolve()),state=str((folder/'state.pt').resolve()),adapter_sha256=sha(folder/'adapter/adapter_model.safetensors'))
+    meta=dict(metadata,adapter=str((folder/'adapter').resolve()),state=str((folder/'state.pt').resolve()),adapter_sha256=sha(folder/'adapter/adapter_model.safetensors'),
+              adapter_config_sha256=sha(folder/'adapter/adapter_config.json'),state_sha256=sha(folder/'state.pt'))
     write(folder/'metadata.json',meta);return meta
 
 

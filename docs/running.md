@@ -18,6 +18,8 @@ SFT 在配置的 epoch 比例对应的优化步保存 adapter 和优化器。启
 
 状态文件包括：`status.json`、`latest.json`、`training.json`、`sampling-progress.json`、`batches/`、`replay/`、`checkpoints/` 与 `evaluation/`。代码不会自动删除模型或历史 checkpoint。
 
+`run-config.json` 的 provenance 将运行与配置、数据、模型及初始化 adapter 绑定；恢复前校验实际文件。旧版缺少 provenance 的训练目录需要另建 run，不能原地自动续训；旧 checkpoint 可独立评测，来源标记为 `legacy_unknown`。本地基座权重只记录大小/时间戳，adapter 和训练 state 才做完整文件哈希。字段及边界见 [运行来源](provenance.md)。
+
 ## 单独评测
 
 ```bash

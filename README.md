@@ -138,7 +138,7 @@ repairlab --config configs/pipeline.local.json sft train --run sft-v1
 repairlab --config configs/pipeline.local.json grpo --run grpo-v1
 ```
 
-输入字段与审查记录见 [数据契约](docs/data-contracts.md)。完整命令、评测与恢复规则见 [运行手册](docs/running.md)。API 采集默认关闭；示例不含任何已授权账单或密钥信息。运行配置不会自动读取 `.env`。
+输入字段与审查记录见 [数据契约](docs/data-contracts.md)。完整命令、评测与恢复规则见 [运行手册](docs/running.md)。采集、训练和评测自动记录配置/数据哈希、模型身份及 checkpoint 血缘，校验范围见 [运行来源](docs/provenance.md)。API 采集默认关闭；示例不含任何已授权账单或密钥信息。运行配置不会自动读取 `.env`。
 
 ## 默认资源与参数
 

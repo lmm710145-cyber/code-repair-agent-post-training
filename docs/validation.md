@@ -1,5 +1,16 @@
 # Packaging validation
 
+## Provenance addition
+
+The provenance addition passed all 40 CPU tests on macOS with Python 3.12,
+including 14 new checks for immutable run identity, SFT file hashes, local model
+changes, initializer/checkpoint integrity, legacy compatibility, parent linkage,
+and rejection before GPU loading. The evaluation entrypoint test verifies that
+lineage reaches metrics and rollout context, and that cached metrics cannot hide
+changed adapter files. Undefined-name lint and whitespace checks passed.
+No teacher API, Docker task or CUDA/vLLM training was executed for this addition;
+these checks do not establish model quality or GPU reproducibility.
+
 ## Dataset audit addition
 
 The audit addition was checked on macOS with Python 3.12 and CPU PyTorch:

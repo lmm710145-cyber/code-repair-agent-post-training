@@ -67,7 +67,14 @@ def runtime_sources():
     return {str(p.relative_to(root)): sha(p) for p in sorted(root.rglob('*.py'))}
 
 
-def verify_run(folder):
-    expected = read(Path(folder) / 'run-config.json')['runtime_sources']
+def verify_run(folder, cfg=None):
+    record = read(Path(folder) / 'run-config.json')
+    expected = record['runtime_sources']
     if expected != runtime_sources():
         raise ValueError('Runtime source changed; create a new run')
+    if record.get('provenance'):
+        from .provenance import verify_manifest
+        verify_manifest(record['provenance'], cfg if cfg is not None else record['config'])
+    elif cfg is not None:
+        raise ValueError('Legacy run has no provenance; use a new run directory')
+    return record

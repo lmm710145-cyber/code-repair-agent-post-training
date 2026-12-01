@@ -3,7 +3,7 @@ import concurrent.futures
 import shutil
 import time
 from ..config import workspace
-from ..io import lock,freeze,read,write,digest,verify_run
+from ..io import lock,read,write,digest,verify_run
 from ..pipeline import initialize,worker,baseline
 from ..tasks.schema import catalog
 from ..agent.context import tokenizer
@@ -11,6 +11,7 @@ from ..agent.rollout import run
 from ..backends.sampling import engine,Sampler
 from ..evaluation.run import evaluate
 from .curriculum import Curriculum
+from ..provenance import freeze_run,checkpoint_reference
 
 
 def train(cfg,run_name):
@@ -18,7 +19,7 @@ def train(cfg,run_name):
     if c['sampling']!={'temperature':1.0,'top_p':1.0}:raise ValueError('This classic replay implementation requires training temperature=1 and top_p=1')
     with lock(root):
         all_tasks=catalog(cfg);tasks={t['task_id']:t for t in all_tasks if t['split']=='train'}
-        freeze(root,dict(config=cfg,tasks=all_tasks,stage='grpo'))
+        provenance=freeze_run(root,cfg,all_tasks,'grpo')
         meta=initialize(cfg,root,'grpo');tok=tokenizer(cfg)
         if cfg['evaluation']['during_training']:baseline(cfg,root)
         if meta['round']:
@@ -32,13 +33,14 @@ def train(cfg,run_name):
         try:
             for round_id in range(meta['round']+1,c['max_sampling_rounds']+1):
                 if meta['updates']>=c['updates']:break
-                verify_run(root)
+                verify_run(root,cfg)
                 if shutil.disk_usage(root).free<cfg['environment']['minimum_free_gib']*2**30:raise RuntimeError('Low disk space; checkpoint retained')
                 batch_path=root/'batches'/f'round-{round_id:06d}.json'
                 write(root/'status.json',dict(status='sampling',round=round_id,updates=meta['updates'],target=c['updates']))
                 if batch_path.exists():
                     batch=read(batch_path)
                     if batch['adapter_sha256']!=meta['adapter_sha256']:raise ValueError('Cached batch has stale policy')
+                    if batch.get('training_run_id')!=provenance['run_id'] or batch.get('checkpoint')!=checkpoint_reference(meta):raise ValueError('Cached batch provenance mismatch')
                     curriculum=Curriculum(list(tasks.values()),c['curriculum'],batch['curriculum_after'])
                 else:
                     chosen=curriculum.select(round_id,cfg['seed'],c['task_groups_per_update'],c['group_size']);groups=[]
@@ -57,7 +59,8 @@ def train(cfg,run_name):
                     for iid in chosen:
                         records=sorted(results[iid],key=lambda x:x['seed']);curriculum.record(iid,round_id,records)
                         groups.append(dict(task_id=iid,results=[r['trajectory_id']+'/result.json' for r in records]))
-                    batch=dict(groups=groups,round=round_id,adapter_sha256=meta['adapter_sha256'],curriculum_after=curriculum.state())
+                    batch=dict(groups=groups,round=round_id,adapter_sha256=meta['adapter_sha256'],curriculum_after=curriculum.state(),
+                               training_run_id=provenance['run_id'],checkpoint=checkpoint_reference(meta))
                     write(batch_path,batch)
                 previous=meta['updates'];worker(cfg,root,'grpo',['--batch',str(batch_path),'--round',str(round_id)])
                 meta=read(root/'latest.json');no_signal=no_signal+1 if meta['updates']==previous else 0

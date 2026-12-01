@@ -11,6 +11,8 @@ def run(task,cfg,backend,tokenizer,seed,folder,*,phase):
     from minisweagent.agents.default import DefaultAgent
     from ..grpo.reward import reward
     folder=Path(folder);identity=dict(task=digest(task),config=digest(cfg),policy=backend.identity,seed=seed,phase=phase)
+    provenance=getattr(backend,'provenance',None)
+    if provenance:identity['provenance_sha256']=digest(provenance)
     if (folder/'result.json').exists():
         r=read(folder/'result.json')
         if r['identity']!=identity:raise ValueError('Existing rollout belongs to different policy/config')
@@ -38,6 +40,7 @@ def run(task,cfg,backend,tokenizer,seed,folder,*,phase):
                trajectory_id=str(folder),seed=seed,phase=phase,turns=local.records,termination=terminal.get('exit_status'),
                generated_tokens=local.generated,patch=patch,full_patch=full,scope_clean=patch==full,
                tampered=any(e['observer_tampered'] for e in executions),infrastructure_valid=True)
+        if provenance:r['provenance']=provenance
         write(folder/'candidate.json',r)
         grading=grade(task,cfg,patch,folder/'validation')
         r.update(grader=grading,resolved=grading['resolved'] and r['scope_clean'] and not r['tampered'],regression=grading['regression'])

@@ -4,11 +4,16 @@ import math
 from pathlib import Path
 from ..config import load
 from ..io import read,write,sha,digest,jsonl,verify_run
+from ..provenance import verify_checkpoint,parent_link
 
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--config',required=True);p.add_argument('--run',required=True);p.add_argument('--stage',choices=['sft','grpo'],required=True);p.add_argument('--initialize',action='store_true');p.add_argument('--target',type=int);p.add_argument('--batch');p.add_argument('--round',type=int,default=0);a=p.parse_args()
-    cfg=load(a.config);root=Path(a.run);c=cfg[a.stage];verify_run(root)
+    cfg=load(a.config);root=Path(a.run);c=cfg[a.stage];record=verify_run(root,cfg);provenance=record['provenance']
+    latest=root/'latest.json';parent=None
+    if not a.initialize:
+        parent=read(latest);verify_checkpoint(parent,provenance)
+    elif latest.exists():raise FileExistsError('Initialization already committed')
     from .training import load as load_model,restore,save
     model,tok=load_model(cfg,c.get('initial_adapter') if a.initialize else None)
     import torch
@@ -16,12 +21,17 @@ def main():
     opt=torch.optim.AdamW([p for p in model.parameters() if p.requires_grad],lr=c['learning_rate'],weight_decay=c.get('weight_decay',0),foreach=False)
     latest=root/'latest.json';identity=digest(cfg);step=0;history=[]
     if not a.initialize:
-        meta=read(latest);state=restore(model,opt,meta['state'])
+        meta=parent;state=restore(model,opt,meta['state'])
         if state['config_digest']!=identity:raise ValueError('Training config changed')
+        if state.get('provenance')!=provenance:raise ValueError('Optimizer state provenance mismatch')
         step=state['updates'];history=state['history']
     elif latest.exists():raise FileExistsError('Initialization already committed')
     def checkpoint(label):
-        meta=save(root/'checkpoints'/label,model,tok,opt,dict(updates=step,round=a.round,history=history,config_digest=identity,stage=a.stage,model=cfg['model'],lora=cfg['lora']))
+        verify_run(root,cfg)
+        lineage=parent_link(parent) if parent else dict(kind='initial_adapter' if provenance['initial_adapter'] else 'base_model',
+                                                       initializer=provenance['initial_adapter'],model=provenance['model'])
+        meta=save(root/'checkpoints'/label,model,tok,opt,dict(updates=step,round=a.round,history=history,config_digest=identity,stage=a.stage,model=cfg['model'],lora=cfg['lora'],
+                  provenance=provenance,parent_checkpoint=lineage))
         write(latest,meta);return meta
     if a.initialize:
         meta=checkpoint('initial');write(root/'initial.json',meta);return
@@ -47,6 +57,7 @@ def main():
         from ..grpo.reward import advantages
         from ..grpo.objective import clipped_loss
         batch=read(a.batch);valid=[];discarded=[]
+        if batch.get('training_run_id')!=provenance['run_id'] or batch['adapter_sha256']!=parent['adapter_sha256']:raise ValueError('GRPO batch provenance mismatch')
         for group in batch['groups']:
             records=[read(p) for p in group['results']]
             if len(records)!=c['group_size'] or len({r['seed'] for r in records})!=c['group_size']:raise ValueError('Incomplete/duplicate GRPO group')
@@ -54,6 +65,7 @@ def main():
             expected=str(step)+':'+read(latest)['adapter_sha256']
             if any(r['identity']['config']!=identity for r in records):raise ValueError('Rollout config mismatch')
             if any(r['identity']['policy']!=expected for r in records):raise ValueError('Stale rollout policy')
+            if any(r.get('provenance',{}).get('training_run_id')!=provenance['run_id'] for r in records):raise ValueError('Rollout training run mismatch')
             adv=advantages([r['reward'] for r in records])
             if not any(adv):discarded.append(group['task_id']);continue
             valid.append((records,adv))

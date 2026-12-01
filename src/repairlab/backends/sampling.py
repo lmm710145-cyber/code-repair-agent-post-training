@@ -55,6 +55,9 @@ class Sampler:
     def __init__(self,cfg,tokenizer,version,meta,*,evaluation=False):
         self.cfg=cfg;self.tok=tokenizer;self.version=version;self.identity=version
         self.sampling=cfg['evaluation' if evaluation else 'grpo']['sampling'];self.meta=meta
+        if meta.get('provenance'):
+            self.provenance=dict(training_run_id=meta['provenance']['run_id'],adapter_sha256=meta['adapter_sha256'],
+                                adapter_config_sha256=meta.get('adapter_config_sha256'),updates=meta['updates'])
     def generate(self,messages,input_ids,max_tokens,seed):
         payload=dict(input_ids=input_ids,max_tokens=max_tokens,seed=seed,policy=self.version,
               eos_token_id=self.tok.convert_tokens_to_ids('<|im_end|>'),**self.sampling)
