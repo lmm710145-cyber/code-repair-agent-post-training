@@ -153,3 +153,6 @@ repairlab --config configs/pipeline.local.json grpo --run grpo-v1
 - GRPO 每次选择 2 道题，每题 G=16，4 条并发；动态排除同奖励组，按实际优化更新计数。
 - GRPO 训练采样 `temperature=1, top_p=1`；评测 `temperature=0.7, top_p=0.9`。
 - 面向单卡约 32 GiB 的采样／训练交替部署；具体显存与速度依赖驱动、软件版本、轨迹长度和并发，部署后需要容量检查。
+
+离线阶段对照可使用 `repairlab compare-stages --base ... --sft ... --grpo ... --output ...`，
+输出逐题改善/退步、百分点变化与实际 token 成本，详见 [配对比较](docs/running.md#base--sft--grpo-配对比较)。

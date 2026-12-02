@@ -18,7 +18,7 @@ def summarize(by_task,k):
                 input_tokens=sum(len(t['input_ids']) for r in records for t in r['turns']),
                 output_tokens=sum(len(t['output_ids']) for r in records for t in r['turns']),
                 termination_counts=dict(collections.Counter(r['termination'] for r in records)),
-                per_task={iid:{'first_success':v[0]['resolved'],'any_success':any(r['resolved'] for r in v),'attempts':len(v)} for iid,v in by_task.items()})
+                per_task={iid:{'first_success':v[0]['resolved'],'any_success':any(r['resolved'] for r in v),'attempts':len(v),'input_tokens':sum(len(t['input_ids']) for a in v for t in a['turns']),'output_tokens':sum(len(t['output_ids']) for a in v for t in a['turns'])} for iid,v in by_task.items()})
 
 
 def compare(baseline,current):

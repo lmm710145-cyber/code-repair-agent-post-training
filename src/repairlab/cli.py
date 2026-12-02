@@ -27,13 +27,20 @@ def main():
     g=groups.add_parser('grpo');g.add_argument('--run',required=True)
     e=groups.add_parser('evaluate');e.add_argument('--checkpoint',required=True,help='checkpoint metadata.json');e.add_argument('--output',required=True);e.add_argument('--baseline');e.add_argument('--split',choices=['dev','test'],default='dev');e.add_argument('--k',type=int,choices=[1,5],default=1)
     x=groups.add_parser('export-swebench');x.add_argument('--trajectories',required=True);x.add_argument('--mapping',required=True);x.add_argument('--output',required=True);x.add_argument('--model-name',required=True)
+    a=groups.add_parser('compare-stages',help='Paired Base/SFT/GRPO evaluation report');a.add_argument('--base',required=True);a.add_argument('--sft',required=True);a.add_argument('--grpo',required=True);a.add_argument('--output',required=True)
     a=groups.add_parser('compare');a.add_argument('baseline');a.add_argument('current')
     a=groups.add_parser('audit-data',help='Read-only task, teacher trajectory and SFT consistency report')
     a.add_argument('--trajectories',action='append',default=[],help='Teacher run directory; repeat for multiple runs')
     a.add_argument('--reviews',action='append',default=[],help='Action-review JSONL; repeat for multiple files')
     a.add_argument('--sft-dir');a.add_argument('--output',help='Optional report JSON path')
     d=groups.add_parser('smoke');d.add_argument('--output',required=True);d.add_argument('--image',default='repairlab/tasks:py311')
-    args=p.parse_args();cfg=load(args.config)
+    args=p.parse_args()
+    if args.stage=='compare-stages':
+        from .evaluation.paired import compare_files
+        from .io import write
+        result=compare_files(args.base,args.sft,args.grpo);write(args.output,result)
+        print(json.dumps(result,ensure_ascii=False,indent=2));return
+    cfg=load(args.config)
     if args.stage=='doctor':
         result={'python':os.sys.version.split()[0],'workspace':cfg['workspace'],'docker_command':shutil.which('docker'),
                 'model_path_exists':Path(cfg['model']['path']).exists(),'vllm_python':shutil.which(cfg['vllm']['python']),

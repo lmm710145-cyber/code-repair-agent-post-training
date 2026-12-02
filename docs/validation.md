@@ -32,3 +32,10 @@ Validated for this source-package revision:
 - The source package contains no model weights, task snapshots, private test patches, teacher trajectories, run logs, or checkpoints.
 
 The smoke backend is an explicitly named test double. It is not a Kimi call or a Qwen quality measurement. No paid API call or GPU training/evaluation job was launched for packaging validation. Newly refactored GPU orchestration still needs a small end-to-end acceptance run on the target training environment before large-scale use.
+
+## Paired comparison addition
+
+All 54 CPU tests passed, including 14 added checks for paired first/k-attempt
+outcomes, percentage-point deltas, early-stop token accounting, incompatible
+contracts, incomplete/corrupt summaries, legacy cost fields and the standalone
+CLI. No GPU inference or new experimental results were produced.

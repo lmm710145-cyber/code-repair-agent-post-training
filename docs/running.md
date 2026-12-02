@@ -49,3 +49,27 @@ repairlab export-swebench \
 ```
 
 mapping 为 `{ "本地task_id": "官方instance_id" }`。必须是真实对应关系；不能把自建任务改名当作 SWE-bench 任务。每个 instance 只允许一条被明确选定的预测。后续需导入官方任务、适配其依赖镜像与测试协议，并使用对应版本官方评测器；本仓库不宣称这些结果已经产生。
+
+## Base / SFT / GRPO 配对比较
+
+完成三个阶段相同设置的评测后，可离线生成对照报告，无需加载模型或 pipeline 配置：
+
+```bash
+repairlab compare-stages --base workspace/evaluations/base/metrics.json \
+  --sft workspace/evaluations/sft/metrics.json \
+  --grpo workspace/evaluations/grpo/metrics.json \
+  --output workspace/comparisons/stages.json
+```
+
+三份结果必须包含相同的 split、任务集合摘要和逐题 ID、预算、sampling、seed、k。
+`k=5` 的结果同时报告首次成功率和观察到的前五次成功率；`k=1` 不推算 pass@5。
+不同 k 的评测需要分别比较。结果校验逐题成功标记、提前停止、实际尝试数和汇总值；
+失败题未采满 k 次的记录不能作为完整评测参与比较。
+
+报告包含 Base→SFT、Base→GRPO、SFT→GRPO 三组配对，各自输出首次/前 k 次的
+新增解决、退步、共同失败、共同解决任务列表及百分点变化。
+记录实际执行的输入/输出 token、每题平均总 token 和阶段成本差值，成功后提前停止
+节约的尝试也计入实际成本，不虚构固定五次采样。成本只覆盖评测，不代表训练成本。
+新评测逐题保存 token 数；旧结果缺少逐题成本时保留总成本并标记不可用，不填零。
+报告保留源文件路径、SHA-256 与已有 checkpoint/provenance，不补造旧结果来源，
+也不将一次逐题差值解释为统计显著性。
